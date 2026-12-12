@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>bridge</title>
+<script>
+// Мост: отдаёт/удаляет ёлку из localStorage этого поддомена для основного и beta-сайта
+const OK = /^https:\/\/(beta\.)?fladegames\.dpdns\.org$/;
+const user = (new URLSearchParams(location.search).get('user') || 'guest').trim().slice(0, 32);
+const KEY = 'flade_tree_' + user;
+addEventListener('message', e => {
+  if (!OK.test(e.origin)) return;
+  const m = e.data || {};
+  try {
+    if (m.type === 'get') {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(KEY)); } catch (x) {}
+      e.source.postMessage({ type: 'tree', data: d }, e.origin);
+    } else if (m.type === 'del') {
+      localStorage.removeItem(KEY);
+      e.source.postMessage({ type: 'deleted' }, e.origin);
+    }
+  } catch (x) {}
+});
+</script>
