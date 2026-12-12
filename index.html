@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Редактор ёлки — Flade Games</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0d1b2a;color:#fff;
+  display:flex;flex-direction:column;align-items:center;min-height:100vh}
+header{padding:10px;text-align:center}
+#stage{container-type:inline-size;position:relative;width:min(92vw,420px);
+  aspect-ratio:3/4;background:linear-gradient(#10243d,#1b3a5c);
+  border-radius:14px;overflow:hidden;touch-action:none;user-select:none}
+#stage svg{position:absolute;inset:0;width:100%;height:100%}
+.it{position:absolute;transform:translate(-50%,-50%);cursor:grab;
+  font-size:calc(8cqw * var(--s));line-height:1;white-space:nowrap}
+.it.sel{outline:2px dashed #ffd54a;outline-offset:2px;border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;
+  padding:8px;max-width:440px}
+button{background:#24476e;color:#fff;border:0;border-radius:8px;
+  padding:8px 12px;font-size:16px;cursor:pointer}
+button.on{background:#c0392b}
+button:disabled{opacity:.4}
+#status{min-height:20px;font-size:14px;color:#9fd}
+</style>
+</head>
+<body>
+<header><b>🎄 Редактор ёлки</b> · <span id="who"></span></header>
+
+<div class="bar" id="tabs"></div>
+<div class="bar" id="palette"></div>
+<div id="stage"></div>
+<div class="bar">
+  <button id="undo">↩️ Отмена</button>
+  <button id="smaller">A−</button>
+  <button id="bigger">A+</button>
+  <button id="del">🗑 Удалить</button>
+  <button id="save">💾 Сохранить</button>
+</div>
+<div id="status"></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const user = (params.get('user') || 'guest').trim().slice(0, 32);
+const KEY = 'flade_tree_' + user;
+document.getElementById('who').textContent = user;
+
+const CATALOG = {
+  tree:     {label:'🌲 Ёлки',    list:['classic','snowy','spruce']},
+  ornament: {label:'🔴 Игрушки', list:['🔴','🟡','🔵','🟣','🔔','❄️','🍬','🧦'], s:1},
+  garland:  {label:'💡 Гирлянды',list:['💡💡💡💡','✨✨✨✨✨','🔴🟡🔴🟡🔴'], s:.8},
+  star:     {label:'⭐ Звезда',  list:['⭐','🌟','💫'], s:1.6},
+  gift:     {label:'🎁 Подарки', list:['🎁','🧸','🍭'], s:1.2}
+};
+const TREE_COLORS = {classic:['#1e7a3a','#2a9d4f'], snowy:['#1b6b36','#f4f8ff'], spruce:['#1f5f6b','#2f8aa0']};
+
+let state = {v:1, tree:'classic', items:[]};
+let history = [], selected = null, nextId = 1, tab = 'tree';
+const stage = document.getElementById('stage');
+const $ = id => document.getElementById(id);
+
+function treeSVG(name){
+  const [c1,c2] = TREE_COLORS[name] || TREE_COLORS.classic;
+  const layer = (y,w,h,c)=>`<polygon points="${150-w/2},${y+h} 150,${y} ${150+w/2},${y+h}" fill="${c}"/>`;
+  return `<svg viewBox="0 0 300 400">
+    <rect x="135" y="340" width="30" height="40" fill="#6b4226"/>
+    ${layer(230,240,120,c1)}${layer(140,190,120,c2)}${layer(60,140,110,c1)}
+    ${name==='snowy'?'<polygon points="90,340 150,300 210,340" fill="#fff" opacity=".35"/>':''}
+  </svg>`;
+}
+
+function render(){
+  stage.innerHTML = treeSVG(state.tree);
+  state.items.forEach(it=>{
+    const el = document.createElement('div');
+    el.className = 'it' + (it.id===selected ? ' sel' : '');
+    el.dataset.id = it.id;
+    el.textContent = it.kind;
+    el.style.left = it.x*100 + '%';
+    el.style.top = it.y*100 + '%';
+    el.style.setProperty('--s', it.s);
+    stage.appendChild(el);
+  });
+  $('undo').disabled = !history.length;
+  $('del').disabled = selected == null;
+}
+
+function snapshot(){ history.push(JSON.stringify(state)); if(history.length>100) history.shift(); }
+
+function undo(){
+  if(!history.length) return;
+  state = JSON.parse(history.pop());
+  if(!state.items.some(i=>i.id===selected)) selected = null;
+  render();
+}
+
+function addItem(type, kind){
+  snapshot();
+  const id = nextId++;
+  state.items.push({id, type, kind, x:.5, y: type==='star' ? .14 : .55, s: CATALOG[type].s || 1});
+  selected = id; render();
+}
+
+function setTree(name){ snapshot(); state.tree = name; render(); }
+
+function buildUI(){
+  $('tabs').innerHTML = '';
+  Object.keys(CATALOG).forEach(k=>{
+    const b = document.createElement('button');
+    b.textContent = CATALOG[k].label;
+    b.className = k===tab ? 'on' : '';
+    b.onclick = ()=>{ tab = k; buildUI(); };
+    $('tabs').appendChild(b);
+  });
+  $('palette').innerHTML = '';
+  CATALOG[tab].list.forEach(v=>{
+    const b = document.createElement('button');
+    b.textContent = tab==='tree' ? v : v;
+    b.onclick = ()=> tab==='tree' ? setTree(v) : addItem(tab, v);
+    $('palette').appendChild(b);
+  });
+}
+
+// Перетаскивание
+let drag = null;
+stage.addEventListener('pointerdown', e=>{
+  const el = e.target.closest('.it');
+  if(!el){ selected = null; render(); return; }
+  selected = +el.dataset.id;
+  drag = {el, snap: JSON.stringify(state), moved:false};
+  el.setPointerCapture(e.pointerId);
+  document.querySelectorAll('.it.sel').forEach(n=>n.classList.remove('sel'));
+  el.classList.add('sel'); $('del').disabled = false;
+});
+stage.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const r = stage.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left)/r.width));
+  const y = Math.min(1, Math.max(0, (e.clientY - r.top)/r.height));
+  const it = state.items.find(i=>i.id===selected);
+  it.x = x; it.y = y; drag.moved = true;
+  drag.el.style.left = x*100 + '%';
+  drag.el.style.top = y*100 + '%';
+});
+stage.addEventListener('pointerup', ()=>{
+  if(drag && drag.moved){ history.push(drag.snap); $('undo').disabled = false; }
+  drag = null;
+});
+
+// Кнопки
+$('undo').onclick = undo;
+$('del').onclick = ()=>{
+  if(selected==null) return;
+  snapshot();
+  state.items = state.items.filter(i=>i.id!==selected);
+  selected = null; render();
+};
+function resize(d){
+  const it = state.items.find(i=>i.id===selected);
+  if(!it) return;
+  snapshot();
+  it.s = Math.min(3, Math.max(.4, +(it.s + d).toFixed(2)));
+  render();
+}
+$('bigger').onclick = ()=>resize(.2);
+$('smaller').onclick = ()=>resize(-.2);
+
+$('save').onclick = ()=>{
+  try{
+    localStorage.setItem(KEY, JSON.stringify(state));
+    $('status').textContent = '✅ Ёлка сохранена';
+  }catch(e){
+    $('status').textContent = '❌ Не удалось сохранить';
+  }
+};
+
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
+  if(e.key==='Delete' || e.key==='Backspace') $('del').click();
+});
+
+// Загрузка сохранённой ёлки
+try{
+  const raw = localStorage.getItem(KEY);
+  if(raw){
+    const d = JSON.parse(raw);
+    if(d && d.v===1 && Array.isArray(d.items)){
+      state = d;
+      nextId = Math.max(0, ...state.items.map(i=>i.id)) + 1;
+    }
+  }
+}catch(e){}
+
+buildUI(); render();
+</script>
+</body>
+</html>
