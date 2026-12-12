@@ -26,9 +26,6 @@ button{background:#24476e;color:#fff;border:0;border-radius:8px;
 button.on{background:#c0392b}
 button.main{background:#1e8a4c}
 button:disabled{opacity:.4}
-.gtog{display:flex;align-items:center;gap:6px;font-size:15px;background:#24476e;padding:8px 12px;border-radius:8px;cursor:pointer}
-.gmenu{display:none;flex-wrap:wrap;gap:6px;justify-content:center}
-.pal-g{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
 #status{min-height:20px;font-size:14px;color:#9fd}
 </style>
 </head>
@@ -52,9 +49,7 @@ button:disabled{opacity:.4}
 </div>
 <div class="bar">
   <button id="save" class="main"></button>
-  <label class="gtog"><input type="checkbox" id="gTog"><span id="gLbl"></span></label>
 </div>
-<div class="bar gmenu" id="gMenu"></div>
 <div id="status"></div>
 
 <script>
@@ -72,17 +67,17 @@ if (lang !== 'ru' && lang !== 'en') lang = 'ru';
 const I18N = {
   ru: {
     title:'🎄 Редактор ёлки', undo:'↩️ Отмена', del:'🗑 Удалить',
-    save:'💾 Сохранить и вернуться', saved:'✅ Сохранено, возвращаемся…', gtog:'💡 Гирлянды',
+    save:'💾 Сохранить и вернуться', saved:'✅ Сохранено, возвращаемся…',
     tabs:{tree:'🌲 Ёлки', ornament:'🔴 Игрушки', garland:'💡 Гирлянды', star:'⭐ Звезда', gift:'🎁 Подарки'},
     trees:{classic:'Классическая', snowy:'Заснеженная', spruce:'Голубая ель'},
-    garlands:{'g-warm':'Тёплая', 'g-color':'Цветная', 'g-ice':'Ледяная'}
+    garlands:{'g-warm':'Тёплая', 'g-color':'Цветная', 'g-ice':'Ледяная', 'none':'Без гирлянды'}
   },
   en: {
     title:'🎄 Tree Editor', undo:'↩️ Undo', del:'🗑 Delete',
-    save:'💾 Save & return', saved:'✅ Saved, returning…', gtog:'💡 Garlands',
+    save:'💾 Save & return', saved:'✅ Saved, returning…',
     tabs:{tree:'🌲 Trees', ornament:'🔴 Ornaments', garland:'💡 Garlands', star:'⭐ Star', gift:'🎁 Gifts'},
     trees:{classic:'Classic', snowy:'Snowy', spruce:'Blue spruce'},
-    garlands:{'g-warm':'Warm', 'g-color':'Multicolor', 'g-ice':'Icy'}
+    garlands:{'g-warm':'Warm', 'g-color':'Multicolor', 'g-ice':'Icy', 'none':'No garland'}
   }
 };
 const T = () => I18N[lang];
@@ -110,7 +105,7 @@ function unpack(str){
 const CATALOG = {
   tree:     {list:['classic','snowy','spruce']},
   ornament: {list:['🔴','🟡','🔵','🟣','🔔','❄️','🍬','🧦'], s:1},
-  garland:  {list:['g-warm','g-color','g-ice'], s:.8},
+  garland:  {list:['none','g-warm','g-color','g-ice']},
   star:     {list:['⭐','🌟','💫'], s:1.6},
   gift:     {list:['🎁','🧸','🍭'], s:1.2}
 };
@@ -141,8 +136,6 @@ function treeSVG(name, garland){
 const GPAL = {'g-warm':['#ffd54a','#ffb300','#fff2a8'],
               'g-color':['#ff4d4d','#ffd54a','#4ddb6b','#4da6ff'],
               'g-ice':['#bfe9ff','#ffffff','#8fd3ff']};
-// Гирлянды-полуэллипсы по ярусам (координаты холста 300x400): [y концов, полуширина, глубина провиса]
-// Концы лежат на боковых гранях яруса, нижняя гирлянда идёт от края до края
 const GARCS = [
   [110, 34, 22],
   [196, 48, 28],
@@ -182,15 +175,12 @@ function render(){
     const el = document.createElement('div');
     el.className = 'it' + (it.id===selected ? ' sel' : '');
     el.dataset.id = it.id;
-    if (it.locked) el.dataset.locked = '1';
-    const g = null;
-    if (g) el.innerHTML = g; else el.textContent = it.kind;
+    el.textContent = it.kind;
     el.style.left = it.x*100 + '%';
     el.style.top = it.y*100 + '%';
     el.style.setProperty('--s', it.s);
     stage.appendChild(el);
   });
-  syncGarlandUI();
   $('undo').disabled = !history.length;
   $('del').disabled = selected == null;
 }
@@ -210,25 +200,7 @@ function addItem(type, kind){
 }
 function setTree(name){ snapshot(); state.tree = name; render(); }
 
-const GKINDS = ['g-warm','g-color','g-ice'];
-function curGarlandKind(){ return state.garland || 'g-warm'; }
-function setGarland(kind){ snapshot(); state.garland = kind; render(); }
-function removeGarland(){ snapshot(); state.garland = null; render(); }
-function syncGarlandUI(){
-  const on = !!state.garland;
-  $('gTog').checked = on;
-  const menu = $('gMenu');
-  menu.style.display = on ? 'flex' : 'none';
-  menu.innerHTML = '';
-  GKINDS.forEach(k=>{
-    const b = document.createElement('button');
-    b.textContent = T().garlands[k];
-    if (k === state.garland) b.className = 'on';
-    b.onclick = ()=> setGarland(k);
-    menu.appendChild(b);
-  });
-}
-$('gTog').onchange = ()=>{ if ($('gTog').checked) setGarland(curGarlandKind()); else removeGarland(); };
+function setGarland(kind){ snapshot(); state.garland = (kind === 'none') ? null : kind; render(); buildUI(); }
 
 function applyLang(){
   document.documentElement.lang = lang;
@@ -237,13 +209,12 @@ function applyLang(){
   $('undo').textContent = T().undo;
   $('del').textContent = T().del;
   $('save').textContent = T().save;
-  $('gLbl').textContent = T().gtog;
   buildUI();
 }
 
 function buildUI(){
   $('tabs').innerHTML = '';
-  Object.keys(CATALOG).filter(k=>k!=='garland').forEach(k=>{
+  Object.keys(CATALOG).forEach(k=>{
     const b = document.createElement('button');
     b.textContent = T().tabs[k];
     b.className = k===tab ? 'on' : '';
@@ -256,6 +227,10 @@ function buildUI(){
     if (tab === 'tree') {
       b.textContent = T().trees[v];
       b.onclick = ()=> setTree(v);
+    } else if (tab === 'garland') {
+      b.textContent = T().garlands[v] || v;
+      if ((v === 'none' && !state.garland) || state.garland === v) b.className = 'on';
+      b.onclick = ()=> setGarland(v);
     } else {
       b.textContent = v;
       b.onclick = ()=> addItem(tab, v);
@@ -274,7 +249,7 @@ $('lang').onchange = ()=>{
 let drag = null;
 stage.addEventListener('pointerdown', e=>{
   const el = e.target.closest('.it');
-  if(!el || el.dataset.locked){ selected = null; render(); return; }
+  if(!el){ selected = null; render(); return; }
   selected = +el.dataset.id;
   drag = {el, snap: JSON.stringify(state), moved:false};
   el.setPointerCapture(e.pointerId);
