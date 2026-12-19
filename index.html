@@ -82,9 +82,9 @@ const I18N = {
 };
 const T = () => I18N[lang];
 
-// ===== Куда возвращаться: только свои сайты =====
-const DEFAULT_MAIN = 'https://fladegames.dpdns.org/';
-const ALLOWED = /^https:\/\/(beta\.)?fladegames\.dpdns\.org\//;
+// ===== Куда возвращаться: только новый основной сайт =====
+const DEFAULT_MAIN = 'https://fladegames.layero.app/';
+const ALLOWED = /^https:\/\/fladegames\.layero\.app(\/|$)/;
 const backParam = params.get('back') || '';
 const MAIN = ALLOWED.test(backParam) ? backParam : DEFAULT_MAIN;
 
@@ -111,7 +111,7 @@ const CATALOG = {
 };
 const TREE_COLORS = {classic:['#1e7a3a','#2a9d4f'], snowy:['#1b6b36','#2d8a4e'], spruce:['#1f5f6b','#2f8aa0']};
 
-// ===== Рисование (то же самое лежит на главном сайте) =====
+// ===== Рисование =====
 function treeSVG(name, garland){
   const [c1,c2] = TREE_COLORS[name] || TREE_COLORS.classic;
   const tier = (y,w,h,c) => `<polygon points="${150-w/2},${y+h} 150,${y} ${150+w/2},${y+h}" fill="${c}"/>`;
@@ -148,7 +148,6 @@ function swagSVG(kind){
     const line = [];
     for (let i=0;i<=60;i++){ const th = Math.PI*i/60; line.push([150 - a*Math.cos(th), y0 + b*Math.sin(th)]); }
     out += `<path d="${line.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('')}" fill="none" stroke="#2f2f2f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
-    // лампочки через равные промежутки вдоль дуги
     const total = line.reduce((s,q,i)=> i ? s + Math.hypot(q[0]-line[i-1][0], q[1]-line[i-1][1]) : 0, 0);
     const n = Math.max(5, Math.round(total/15)), step = total/n;
     let acc = 0, next = step/2;
@@ -199,7 +198,6 @@ function addItem(type, kind){
   selected = id; render();
 }
 function setTree(name){ snapshot(); state.tree = name; render(); }
-
 function setGarland(kind){ snapshot(); state.garland = (kind === 'none') ? null : kind; render(); buildUI(); }
 
 function applyLang(){
@@ -288,7 +286,7 @@ function resize(d){
 $('bigger').onclick = ()=>resize(.2);
 $('smaller').onclick = ()=>resize(-.2);
 
-// Сохранить и сразу вернуться на тот сайт, откуда пришли
+// Сохранить и вернуться на основной сайт
 $('save').onclick = ()=>{
   state.t = Date.now();
   try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
@@ -301,7 +299,7 @@ document.addEventListener('keydown', e=>{
   if(e.key==='Delete' || e.key==='Backspace') $('del').click();
 });
 
-// ===== Загрузка: из ссылки или из localStorage, берём более свежую =====
+// ===== Загрузка =====
 function accept(d){
   if(d && d.v===1 && Array.isArray(d.items)){
     const gi = (d.items||[]).filter(i=>i.type==='garland');
@@ -325,7 +323,7 @@ try{
 applyLang(); render();
 </script>
 
-  <script>
+<script>
 (function hideLayeroBadge() {
     function kill() {
         document.querySelectorAll('a[href*="layero.ru"], a[href*="layero.app"]').forEach(el => {
@@ -348,6 +346,6 @@ applyLang(); render();
     setTimeout(kill, 2500);
     setInterval(kill, 1500);
 })();
-  </script>
+</script>
 </body>
 </html>
