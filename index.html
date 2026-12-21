@@ -87,8 +87,8 @@ const I18N = {
 const T = () => I18N[lang];
 
 // ===== Куда возвращаться: новый основной сайт =====
-const DEFAULT_MAIN = 'https://fladegames.layero.app/';
-const ALLOWED = /^https:\/\/fladegames\.layero\.app(\/|$)/;
+const DEFAULT_MAIN = 'https://fladegames.us.ci/';
+const ALLOWED = /^https:\/\/fladegames\.us\.ci(\/|$)/;
 const backParam = params.get('back') || '';
 const MAIN = ALLOWED.test(backParam) ? backParam : DEFAULT_MAIN;
 
