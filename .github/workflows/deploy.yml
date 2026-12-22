@@ -1,0 +1,27 @@
+name: Deploy Tree to IHC
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  pull-tree:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH git pull tree
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: 22
+          script: |
+            cd ~/www/tree.fladegames.us.ci
+            if [ ! -d .git ]; then
+              git init
+              git remote add origin https://github.com/kapibar0/Flade-tree.git
+              git fetch --all
+              git reset --hard origin/main
+            else
+              git pull
+            fi
